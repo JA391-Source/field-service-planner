@@ -1,0 +1,36 @@
+create extension if not exists pgcrypto;
+create extension if not exists btree_gist;
+create table public.profiles (id uuid primary key references auth.users(id) on delete cascade, full_name text not null default '', role text not null default 'engineer' check(role in ('admin','manager','engineer')));
+create table public.engineers (id uuid primary key default gen_random_uuid(), name text not null, country text, specialties text, active boolean not null default true, profile_id uuid unique references public.profiles(id));
+create table public.clients (id uuid primary key default gen_random_uuid(), name text not null, country text, city text);
+create table public.assignments (id uuid primary key default gen_random_uuid(), engineer_id uuid not null references public.engineers(id), client_id uuid references public.clients(id), kind text not null default 'service' check(kind in ('service','leave','travel')), start_date date not null, end_date date not null, country text not null default 'Brasil', status text not null default 'planned' check(status in ('planned','confirmed','travel','active','done')), description text not null default '', created_at timestamptz not null default now(), check(end_date>=start_date), check(kind<>'service' or client_id is not null), exclude using gist (engineer_id with =, daterange(start_date,end_date,'[]') with &&));
+create function public.my_role() returns text language sql stable security definer set search_path=public as $$ select role from public.profiles where id=auth.uid() $$;
+create function public.is_manager() returns boolean language sql stable security definer set search_path=public as $$ select coalesce(public.my_role() in ('admin','manager'),false) $$;
+create function public.protect_assignment_update() returns trigger language plpgsql security definer set search_path=public as $$ begin
+ if public.is_manager() then return new; end if;
+ if exists(select 1 from public.engineers e where e.id=old.engineer_id and e.profile_id=auth.uid()) and new.id=old.id and new.engineer_id=old.engineer_id and new.client_id is not distinct from old.client_id and new.kind=old.kind and new.start_date=old.start_date and new.end_date=old.end_date and new.country=old.country and new.description=old.description and new.created_at=old.created_at then return new; end if;
+ raise exception 'Somente gestores podem alterar a programação; engenheiros alteram apenas o status próprio.';
+end $$;
+create trigger assignment_guard before update on public.assignments for each row execute function public.protect_assignment_update();
+create function public.create_profile() returns trigger language plpgsql security definer set search_path=public as $$ begin insert into public.profiles(id,full_name,role) values(new.id,coalesce(new.raw_user_meta_data->>'full_name',''),'engineer');return new;end $$;
+create trigger new_user_profile after insert on auth.users for each row execute function public.create_profile();
+alter table public.profiles enable row level security;
+alter table public.engineers enable row level security;
+alter table public.clients enable row level security;
+alter table public.assignments enable row level security;
+create policy profiles_read on public.profiles for select to authenticated using (id=auth.uid() or public.is_manager());
+create policy profiles_admin_update on public.profiles for update to authenticated using (public.my_role()='admin') with check(public.my_role()='admin');
+create policy engineers_read on public.engineers for select to authenticated using (true);
+create policy engineers_insert on public.engineers for insert to authenticated with check(public.is_manager());
+create policy engineers_update on public.engineers for update to authenticated using(public.is_manager()) with check(public.is_manager());
+create policy clients_read on public.clients for select to authenticated using(true);
+create policy clients_insert on public.clients for insert to authenticated with check(public.is_manager());
+create policy clients_update on public.clients for update to authenticated using(public.is_manager()) with check(public.is_manager());
+create policy assignments_read on public.assignments for select to authenticated using(true);
+create policy assignments_insert on public.assignments for insert to authenticated with check(public.is_manager());
+create policy assignments_update on public.assignments for update to authenticated using(public.is_manager() or exists(select 1 from public.engineers e where e.id=assignments.engineer_id and e.profile_id=auth.uid())) with check(public.is_manager() or exists(select 1 from public.engineers e where e.id=assignments.engineer_id and e.profile_id=auth.uid()));
+create policy assignments_delete on public.assignments for delete to authenticated using(public.is_manager());
+-- Ativar a publicação de mudanças para o calendário compartilhado.
+alter publication supabase_realtime add table public.assignments;
+alter publication supabase_realtime add table public.engineers;
+alter publication supabase_realtime add table public.clients;

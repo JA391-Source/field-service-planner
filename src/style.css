@@ -4,3 +4,70 @@
 
 .wideField{grid-column:1/-1}.wideField textarea{width:100%;min-height:150px;resize:vertical;border:1px solid #c9d4e4;border-radius:8px;padding:12px;font:inherit;line-height:1.5;color:#15243b;background:#fff}.wideField textarea:focus-visible{outline:3px solid #85b4fa}
 .sqtable{overflow-x:auto;margin:12px 0}.sqtable table{width:100%;border-collapse:collapse;min-width:520px}.sqtable th,.sqtable td{padding:8px;border:1px solid #dce4ef;text-align:left}.sqtable th{background:#eaf1fb}.sqtable td input{width:100%;min-width:70px}.card textarea{width:100%;min-height:110px;border:1px solid #c9d4e4;border-radius:8px;padding:10px;font:inherit}
+/* Service Quote - alinhamento padronizado */
+
+.sqtable {
+  width: 100%;
+  overflow-x: auto;
+  margin-bottom: 20px;
+}
+
+.sqtable table {
+  width: 100%;
+  min-width: 700px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+/* Mesmas larguras nas duas tabelas */
+
+.sqtable th:nth-child(1),
+.sqtable td:nth-child(1) {
+  width: 30%;
+}
+
+.sqtable th:nth-child(2),
+.sqtable td:nth-child(2) {
+  width: 20%;
+}
+
+.sqtable th:nth-child(3),
+.sqtable td:nth-child(3) {
+  width: 30%;
+}
+
+.sqtable th:nth-child(4),
+.sqtable td:nth-child(4) {
+  width: 20%;
+}
+
+/* Alinhamento */
+
+.sqtable th,
+.sqtable td {
+  text-align: center;
+  vertical-align: middle;
+  padding: 10px 12px;
+}
+
+/* Campos numéricos */
+
+.sqtable input {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+  text-align: center;
+  margin: 0;
+}
+
+/* Descrição alinhada à esquerda */
+
+.sqtable td:first-child {
+  text-align: left;
+}
+
+/* Total alinhado à direita */
+
+.sqtable td:last-child {
+  text-align: right;
+}
